@@ -93,7 +93,8 @@ func MiddlewareAttachDefaultsCtxOld(logger *slog.Logger) echo.MiddlewareFunc {
 	}
 }
 
-// Per request final log for echo
+// Per request final log for echo.
+// Logs at info, or when the handler returned an error: at warn for a 4xx status, else at error.
 // TODO: Alternative error messages for frontend?
 func MiddlewareRequestLoggerSlog() echo.MiddlewareFunc {
 	return middleware.RequestLoggerWithConfig(middleware.RequestLoggerConfig{
@@ -129,9 +130,17 @@ func MiddlewareRequestLoggerSlog() echo.MiddlewareFunc {
 				attrs = append(attrs,
 					slog.String("error", v.Error.Error()),
 				)
-				logger.LogAttrs(c.Request().Context(), slog.LevelError, "REQUEST_ERROR", attrs...)
+				logger.LogAttrs(c.Request().Context(), requestErrorLevel(v.Status), "REQUEST_ERROR", attrs...)
 			}
 			return nil
 		},
 	})
+}
+
+// A 4xx is the client's mistake, so it's a warning. Anything else is ours.
+func requestErrorLevel(status int) slog.Level {
+	if status >= 400 && status < 500 {
+		return slog.LevelWarn
+	}
+	return slog.LevelError
 }
